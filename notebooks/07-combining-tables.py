@@ -192,6 +192,18 @@ def _(ask, towns_database):
     return
 
 
+app._unparsable_cell(
+    r"""
+    SELECT sum(o.Freight)
+    FROM orders AS o
+    JOIN order_details AS d
+      ON d.OrderID = o.OrderID
+    WHERE o.OrderID = 10248
+    """,
+    name="_"
+)
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""

@@ -100,7 +100,7 @@ def _(mo, pl, requests):
         town_rows = pl.DataFrame(_records).select(town_columns)
 
     county_rows.shape, town_rows.shape
-    return
+    return (town_rows,)
 
 
 @app.cell(hide_code=True)
@@ -464,6 +464,78 @@ def _(mo):
 
     **Going further.** Answer one question of your own about the towns with `GROUP BY`, and check it in polars on `town_rows`. Or download the TV show database from [Downloads](https://oim6301.github.io/downloads/), keep it out of your repository, and answer the two TV show questions from the topic slides.
     """)
+    return
+
+
+@app.cell
+def _(ask):
+    ask("""
+        SELECT
+            c.name           AS county,
+            c.towns          AS towns_listed,
+            count(t.name)    AS towns_counted,
+            c.towns = count(t.name) AS agree
+        FROM counties AS c
+        LEFT JOIN towns AS t
+            ON t.county = c.name
+        GROUP BY c.name, c.towns
+        ORDER BY towns_counted DESC
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    ask("""
+        SELECT sum(towns) AS total_towns
+        FROM (
+            SELECT county, count(*) AS towns
+            FROM towns
+            GROUP BY county
+        )
+    """)
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    The county counts add up to 351 because GROUP BY county puts every row of
+    towns into exactly one group. No town is left out, because county is
+    NOT NULL, so every town has a county. No town is counted twice, because a row
+    has only one value in county, and name is the primary key, so each town is
+    only one row.
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    ask("""
+        SELECT
+            county,
+            sum(population) AS total_population,
+            sum(CASE WHEN average_single_family_bill_dollars > 10000
+                     THEN population ELSE 0 END) AS high_bill_population,
+            ROUND(100.0 * sum(CASE WHEN average_single_family_bill_dollars > 10000
+                                   THEN population ELSE 0 END)
+                  / sum(population), 2) AS high_bill_share_pct
+        FROM towns
+        GROUP BY county
+        ORDER BY high_bill_share_pct DESC
+    """)
+    return
+
+
+@app.cell
+def _(ask):
+    ask("SELECT sum(population) AS total FROM towns")
+    return
+
+
+@app.cell
+def _(pl, town_rows):
+    town_rows.group_by("county").agg(pl.len().alias("towns")).sort("towns", descending=True)
     return
 
 
