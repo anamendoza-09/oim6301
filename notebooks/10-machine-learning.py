@@ -15,7 +15,7 @@
 
 import marimo
 
-__generated_with = "0.26.1"
+__generated_with = "0.24.2"
 app = marimo.App(width="medium", sql_output="polars")
 
 
@@ -522,7 +522,7 @@ def _(
     validation_accuracy,
 ):
     forest_model = RandomForestClassifier(random_state=0).fit(
-        training_features.select(more_features), training_features["bought_again"]
+        training_features.select(more_features), training_features["bought_again"]  #fit = train 
     )
     {
         "validation": validation_accuracy(
