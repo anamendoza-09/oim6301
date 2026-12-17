@@ -486,6 +486,26 @@ def _(mo):
     return
 
 
+@app.cell
+def _(LogisticRegression, validation_accuracy):
+    validation_accuracy(LogisticRegression(), ["days_since_last"])
+    return
+
+
+@app.cell
+def _(LogisticRegression, validation_accuracy):
+    validation_accuracy(LogisticRegression(), ["log_orders"])
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    Each feature alone: `days_since_last` alone gives a validation accuracy of 0.634, and `log_orders` alone gives 0.685. `log_orders` tells the model more about whether a customer comes back: its accuracy alone (0.685) is closer to the accuracy of both features combined (0.70, seen earlier) than `days_since_last`'s is, so frequency carries more of the signal than recency does on its own.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -670,6 +690,48 @@ def _(mo):
     return
 
 
+@app.cell
+def _(more_features, validation_accuracy):
+    from sklearn.ensemble import HistGradientBoostingClassifier
+
+    validation_accuracy(HistGradientBoostingClassifier(random_state=0), more_features)
+    return (HistGradientBoostingClassifier,)
+
+
+@app.cell
+def _(
+    HistGradientBoostingClassifier,
+    accuracy_score,
+    more_features,
+    training_features,
+    validation_accuracy,
+):
+    _hgb_model = HistGradientBoostingClassifier(random_state=0).fit(
+        training_features.select(more_features), training_features["bought_again"]
+    )
+    {
+        "validation": validation_accuracy(HistGradientBoostingClassifier(random_state=0), more_features),
+        "training customers": round(
+            accuracy_score(
+                training_features["bought_again"],
+                _hgb_model.predict(training_features.select(more_features)),
+            ),
+            3,
+        ),
+    }
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    Another model: `HistGradientBoostingClassifier` reaches a validation accuracy of 0.659, close to the random forest's 0.64 and below the logistic regression's 0.70. On the training customers it scores 0.831, well above its own validation accuracy of 0.659, so it is overfitting, though less severely than the unlimited random forest (which scored 1.0 on training against 0.64 on validation).
+
+    I would still give the marketing team the **logistic regression on `first_features`**: it has the highest validation accuracy (0.70) of every model tried, it does not overfit, and it is the only one whose coefficients can be read and explained. Comparing validation accuracies only: logistic regression 0.70, forest (min_samples_leaf=10) close behind, plain forest 0.64, gradient boosting 0.659. None of the more flexible models beat the simplest one.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -815,6 +877,19 @@ def _(mo):
     2. In a markdown cell, name the baseline you would compare it with, and explain how you would test it before showing a prediction to a user.
 
     **Going further.** Add the model to your product: go through sections 4 to 7 on your own table, and show each prediction with its result on the test rows.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    *✏️ C · 1.* **What my product would predict.** My product could predict a category: whether a restaurant's **next graded inspection will earn an A or not**.
+    It would learn from the rows of the `inspections` table that have a grade, where the answer is already known, using only facts from before each inspection: the restaurant's previous score and grade, its number of past violations in each category (pests, food temperature and so on), its cuisine, its borough and the days since its last inspection.
+
+    2. My baseline is to predict that each restaurant gets the same grade as last time, and the model is only useful if it beats that.
+    To test it, I would train on older inspections and test on the most recent ones, so the model never sees the future, and I would
+    compare accuracy and how many non-A results it catches with the baseline's; I would show a prediction to a user only if it clearly wins.
     """)
     return
 
