@@ -184,9 +184,15 @@ def _(mo):
 
 
 @app.cell
+def _():
+    # I My prediction is more real towns with 3 letters than with 1.
+    return
+
+
+@app.cell
 def _(count_next_letters, random, town_names):
-    LETTERS_LOOKED_AT = 3
-    TEMPERATURE = 1.0
+    LETTERS_LOOKED_AT = 1
+    TEMPERATURE = 0.3
 
     _generator = random.Random(7)
     _counts = count_next_letters(town_names, LETTERS_LOOKED_AT)
@@ -195,6 +201,22 @@ def _(count_next_letters, random, town_names):
     ]
     real_towns_made = sum(made in town_names for made in made_names)
     made_names, f"{real_towns_made} of 12 are real towns"
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    **What changes with temperature (1 letter looked at).** At `0.3` the model leans hard into the single most common next letter, so names come out short and plain: `m, wan, bon, burton, werin`. At `2.0` rare letters get nearly as much of a chance as common ones, so the model wanders into unlikely combinations and often doesn't stop: `gashfinachestin, nblepexfonen, rsfocevilteecehatoocithatos`. Low temperature trades variety for safety; high temperature trades believability for variety.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    With 3 letters looked at and temperature 1.0, the model wrote `wobury`, which is not a real town. It sounds like a real one because it combines two patterns that are genuinely common: the start of *Woburn* and the ending *-bury*, found in *Newbury*, *Sudbury*, *Duxbury* and others. To tell it is not real, a person would need to actually know the list of 351 town names, since nothing about its spelling or sound gives it away; the model is only recombining pieces it saw, not checking against the real list.
+    """)
     return
 
 
@@ -298,6 +320,29 @@ def _(mo):
     return
 
 
+@app.cell
+def _(mo):
+    mo.md(r"""
+    Of the 20 made-up names, four end in `-ham` (`bongham`, `angham`, `bratham`, `wentham`, and `marngham` ending the same way) and two end in `-ston` (`eadsston`, `neston`). No one told the model that Massachusetts towns often end this way, as in *Dedham*, *Wrentham*, *Needham*, *Weston* and *Easton*. It found this pattern on its own, the same way the letter-counting model in section 1 did, just by learning which letters tend to follow others in the 351 training names.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    **Changing temperature (0.5 to 1.0).** The names grow longer and stranger: `noudrhanf`, `easthbrkfilesher` (14 letters), and one even has a space in it, `hesngu amah`, something the model could only have learned from two-word names like *West Boylston*. A few still end familiar, like `deatham` and `destoton`, but most no longer look like real town fragments. This matches temperature's role in section 1: it gives rare letters more of a chance, so the model wanders further from the safe, common endings and runs on longer before stopping.
+
+    **Changing num_steps (1000 to 200).** With five times less training, the names look rougher and less word-like: `eaxtertelgld`, `awabdeartor`, `roehfaleew`, and some trail off incomplete, like `wor` and `sen`. The model has had far fewer updates to learn the common endings such as `-ham`, `-ton` and `-field`, so its loss at this stop point is still much higher than the 2.98 reached after the full 1000 steps, and the output shows that half-learned state.
+    """)
+    return
+
+
+@app.cell
+def _():
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -387,7 +432,7 @@ def _():
     def text_of(model_reply):
         return "".join(block.text for block in model_reply.content if block.type == "text")
 
-    SENTENCE = "Two children, a house around 800,000 dollars, close to Boston."
+    SENTENCE = "Retired couple, budget about 450,000, want to be near Cape Cod."
     return SENTENCE, text_of
 
 
@@ -463,6 +508,22 @@ def _(MODEL, client, county_names, json, text_of):
 @app.cell
 def _(SENTENCE, ask_for_values):
     ask_for_values(SENTENCE)[0]
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    *✏️ C · 1.* **A sentence of my own.** For `SENTENCE = "Retired couple, budget about 450,000, want to be near Cape Cod."`, the model returned `{"price": 450000, "county": "Barnstable"}`. That is the county I would have picked too: Cape Cod sits within Barnstable County, so the model correctly translated an informal place name into the exact county name our database uses.
+    """)
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    *✏️ C · 3.* **Changing one word in `INSTRUCTIONS`.** Changing `"county"` to `"town"` changed the key the model used in its reply: it now returns `{"price": 450000, "town": "Barnstable"}` instead of using the key `"county"`. `check_values` looks for `values.get("county")`, which is now missing, so it reads as `None` — the code for "the buyer named no place." **It did not catch the problem.** The county was found (Barnstable), but it is silently lost under a key nothing else looks for, with no error at all. This shows why the key names in the instructions must match the key names the rest of the code reads.
+    """)
     return
 
 
@@ -617,6 +678,20 @@ def _(SENTENCE, find_towns):
     return
 
 
+@app.cell
+def _(find_towns):
+    find_towns("We have two kids and about $800,000 to spend.")
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    *✏️ C · 2.* **A sentence that names no place.** For `"We have two kids and about $800,000 to spend."`, the model put `county: null`, since the sentence names no town or county in Massachusetts. `find_towns` then returned a question instead of a table: *"Which part of Massachusetts? Name a town or a county."* A product should treat `None` this way everywhere, not as an error: ask the buyer where, rather than guessing a county or showing results for the wrong one.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -664,7 +739,7 @@ def _(mo):
 
 @app.cell
 def _(MODEL, PRIORITIES, client, text_of, towns_by_priority):
-    PRIORITY_SENTENCE = "We just want the smallest property tax bill we can find."
+    PRIORITY_SENTENCE = "We want the most affordable houses, money is tight."
 
     def choose_priority(sentence):
         model_reply = client.messages.create(
@@ -687,6 +762,22 @@ def _(MODEL, PRIORITIES, client, text_of, towns_by_priority):
         if _label
         else "No label matched. Ask the buyer again.",
     )
+    return (choose_priority,)
+
+
+@app.cell
+def _(choose_priority):
+    choose_priority("We need a town with a commuter rail stop into Boston.")
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    *✏️ C · 4.* **A sentence of my own, and one that fits no label.** For *"We want the most affordable houses, money is tight,"* the model picked `cheapest homes`, which matches what a person would expect. For *"We need a town with a commuter rail stop into Boston,"* none of the three labels is really about transit, yet the model still picked one: `highest income`. Because the instructions force it to answer with exactly one label and nothing else, it has no way to say "none of these fit," so it guesses, and a wrong guess here is harder to catch than an honest refusal.
+
+    To let it say that nothing fits, I would add a fourth label such as `none of these` to the list in the instructions, and check for that label the same way `None` is checked today: the product would then ask the buyer to pick from the sort options directly, instead of silently sorting by the wrong thing.
+    """)
     return
 
 
@@ -742,6 +833,14 @@ def _(MODEL, client, norfolk_facts, numbers_not_given, text_of):
     return
 
 
+@app.cell
+def _(mo):
+    mo.md(r"""
+    *✏️ C · 5.* **Deleting "and compute no new ones."** With that line gone, the model's explanation adds a brand-new number it was never given: *"could save you roughly $5,920 annually."* `numbers_not_given` catches it, listing `5,920`, since that number appears nowhere in `norfolk_facts`. The model subtracted the lowest tax from the highest ($13,720 − $7,800) on its own. It happens to be correct here, but our code never computed or checked it, which is exactly why a human should read a number like this before it reaches a buyer.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -755,6 +854,12 @@ def _(mo):
 
     **Going further.** Ask your agent to add a third value, the number of bedrooms, to the JSON and to `check_values`.
     """)
+    return
+
+
+@app.cell
+def _():
+    # All five reflections are written right after their persepctive exercises.
     return
 
 
@@ -779,6 +884,7 @@ def _():
         ("a town named like another county", "Something in Franklin, around 450k.", 450_000, "Norfolk"),
         ("part of Boston", "A condo in Dorchester for $550,000.", 550_000, "Suffolk"),
         ("no place at all", "We have two kids and about $800,000 to spend.", 800_000, None),
+        ("a misspelled town", "House near Wooster, budget 500,000.", 500_000, "Worcester"),
     ]
     len(TEST_SENTENCES)
     return (TEST_SENTENCES,)
@@ -806,6 +912,16 @@ def _(TEST_SENTENCES, ask_for_values, pl):
     return test_results, test_tokens
 
 
+@app.cell
+def _(mo):
+    mo.md(r"""
+    *✏️ D · 1.* **A misspelled town.** I predicted that for `"House near Wooster, budget 500,000."` (a misspelling of *Worcester*) the model would recognize the intended town and answer `county: "Worcester"`. Instead it answered `county: None` — it read "Wooster" as a name it did not recognize, rather than correcting the spelling, and the test marked this wrong.
+
+    That answer is **not** what the product should want: a buyer who can't spell a town correctly still deserves to see results, not a "where do you mean?" message. This is worth catching in testing, because a plain database lookup would fail on a misspelling the same way, but a product built around an AI step can do better — for example, by also trying a fuzzy match against the real town names before giving up and asking the buyer to clarify.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -828,6 +944,16 @@ def _(test_results, test_tokens):
     return
 
 
+@app.cell
+def _(mo):
+    mo.md(r"""
+    *✏️ D · 2.* **The count and the cost.** 5 of 7 test sentences came back right; the misses were the misspelled town and the town named like another county. The whole test cost at most \$0.000701, for 7 requests, so one request costs about \$0.000701 / 7 ≈ \$0.0001 (about one-hundredth of a cent).
+
+    If 1,000 people used the product once a day for a month (30 days), that is 30,000 requests: 30,000 × \$0.0001 ≈ **\$3.00 for the month**. Even with many users, this one AI step is cheap; the instructions, resent on every request, are most of that cost.
+    """)
+    return
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
@@ -840,6 +966,12 @@ def _(mo):
 
     **Going further.** Write a second version of `INSTRUCTIONS`, such as one that gives an example sentence and its JSON. Run the same sentences with each version and compare the count and the cost.
     """)
+    return
+
+
+@app.cell
+def _():
+    # Reflections and answers to the questions are written right after their relevant cells. 
     return
 
 
